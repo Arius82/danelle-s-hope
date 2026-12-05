@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DonationModal } from "@/components/campaign/DonationModal";
 import {
   Atualizacoes,
@@ -42,8 +42,11 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const [modalAberto, setModalAberto] = useState(false);
+  const donationTriggerRef = useRef<HTMLElement | null>(null);
 
   const abrirModal = useCallback(() => {
+    donationTriggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     track("click_quero_ajudar");
     setModalAberto(true);
   }, []);
@@ -69,7 +72,11 @@ function Index() {
       <CtaFinal onDonate={abrirModal} />
       <Rodape />
       <BotaoFixo onDonate={abrirModal} />
-      <DonationModal open={modalAberto} onClose={() => setModalAberto(false)} />
+      <DonationModal
+        open={modalAberto}
+        onClose={() => setModalAberto(false)}
+        returnFocusRef={donationTriggerRef}
+      />
     </main>
   );
 }
