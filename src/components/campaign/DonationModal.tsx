@@ -1,271 +1,147 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, QrCode, X } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Check, ChevronDown, Copy, QrCode, ShieldCheck, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { campaign } from "@/data/campaign";
 import { track } from "@/lib/analytics";
 import { generatePixPayload } from "@/lib/pix";
-import { triggerConfetti } from "@/lib/confetti";
 
 type Props = { open: boolean; onClose: () => void };
 
 export function DonationModal({ open, onClose }: Props) {
-  const [valor, setValor] = useState<number | "outro" | null>(50);
-  const [customValor, setCustomValor] = useState<string>("");
-  const [copiado, setCopiado] = useState(false);
+  const [valor, setValor] = useState<number | "outro">(50);
+  const [customValor, setCustomValor] = useState("");
+  const [copiado, setCopiado] = useState<"chave" | "codigo" | null>(null);
+  const [erroCopia, setErroCopia] = useState("");
+  const [qrAberto, setQrAberto] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     track("abrir_modal_pix");
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
+    setCopiado(null);
+    setErroCopia("");
+    setQrAberto(false);
+  }, [open]);
 
   useEffect(() => {
     if (!copiado) return;
-    const t = setTimeout(() => setCopiado(false), 2500);
-    return () => clearTimeout(t);
+    const timeout = setTimeout(() => setCopiado(null), 2500);
+    return () => clearTimeout(timeout);
   }, [copiado]);
 
-  if (!open) return null;
-
-  const activeAmount = valor === "outro" ? parseFloat(customValor) || 0 : valor || 0;
-
+  const activeAmount = valor === "outro" ? Number(customValor) : valor;
+  const valorValido = Number.isFinite(activeAmount) && activeAmount > 0;
   const payload = generatePixPayload({
     key: campaign.pix.chave,
     name: campaign.pix.titular,
     city: "JOAO PESSOA",
-    amount: activeAmount,
+    amount: valorValido ? activeAmount : 0,
   });
+  const chaveFormatada = campaign.pix.chave.replace(/^(\d{2})(\d{5})(\d{4})$/, "($1) $2-$3");
 
-  const copiarPix = async () => {
-    const textToCopy = payload || campaign.pix.chave;
+  const copiarPix = async (tipo: "chave" | "codigo") => {
+    const text = tipo === "chave" ? campaign.pix.chave : payload;
+    setErroCopia("");
+    setCopiado(null);
     try {
-      await navigator.clipboard.writeText(textToCopy);
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const el = document.createElement("textarea");
+        el.value = text;
+        el.style.position = "fixed";
+        el.style.opacity = "0";
+        // Keep the fallback inside the dialog's focus boundary.
+        document.getElementById("modal-doacao-conteudo")?.appendChild(el);
+        try {
+          el.select();
+          if (!document.execCommand("copy")) throw new Error("Copy failed");
+        } finally {
+          el.remove();
+        }
+      }
+      setCopiado(tipo);
+      track("copiar_pix", { valor: tipo === "codigo" ? activeAmount : 0, tipo });
     } catch {
-      const el = document.createElement("textarea");
-      el.value = textToCopy;
-      el.style.position = "fixed";
-      el.style.opacity = "0";
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand("copy");
-      document.body.removeChild(el);
+      setErroCopia("Não foi possível copiar. Selecione a chave acima e copie manualmente.");
     }
-    setCopiado(true);
-    triggerConfetti();
-    track("copiar_pix", { valor: activeAmount });
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-doacao-titulo"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card p-6 shadow-lift sm:rounded-3xl"
-      >
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-          <div className="min-w-0">
-            <h2 id="modal-doacao-titulo" className="text-2xl font-semibold">
-              Como você gostaria de ajudar?
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Sua contribuição será enviada diretamente para a conta bancária da {campaign.beneficiaria}.
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Fechar"
-            className="shrink-0 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          {campaign.valoresSugeridos.map((v) => (
-            <button
-              key={v}
-              onClick={() => {
-                setValor(v);
-                track("selecionar_valor", { valor: v });
-              }}
-              className={`rounded-xl border px-3 py-3 text-base font-bold transition-all duration-200 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md ${
-                valor === v
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-secondary text-secondary-foreground hover:border-primary hover:bg-muted/50"
-              }`}
-            >
-              R$ {v}
-            </button>
-          ))}
-          <button
-            onClick={() => {
-              setValor("outro");
-              setCustomValor("");
-              track("selecionar_valor", { valor: "outro" });
-            }}
-            className={`col-span-2 rounded-xl border px-3 py-3 text-base font-bold transition-all duration-200 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md ${
-              valor === "outro"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-secondary text-secondary-foreground hover:border-primary hover:bg-muted/50"
-            }`}
-          >
-            Outro valor
-          </button>
-        </div>
-
-        {valor === "outro" && (
-          <div className="mt-4">
-            <label htmlFor="custom-amount" className="text-sm font-semibold text-foreground">
-              Digite o valor da doação:
-            </label>
-            <div className="relative mt-2 rounded-xl shadow-inner">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-muted-foreground font-semibold">
-                R$
-              </span>
-              <input
-                id="custom-amount"
-                type="number"
-                min="1"
-                step="any"
-                value={customValor}
-                onChange={(e) => setCustomValor(e.target.value)}
-                className="w-full rounded-xl border border-border bg-card py-3 pl-10 pr-4 font-semibold outline-none focus:border-primary transition-colors"
-                placeholder="0,00"
-              />
+    <Dialog.Root open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/40 backdrop-blur-[2px]" />
+        <Dialog.Content
+          id="modal-doacao-conteudo"
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-card p-5 shadow-lift sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:p-6"
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+            <div className="min-w-0">
+              <Dialog.Title className="text-2xl font-semibold">Ajude Danelle com PIX</Dialog.Title>
+              <Dialog.Description className="mt-2 text-sm text-muted-foreground">
+                Sua contribuição vai diretamente para a conta da Danelle.
+              </Dialog.Description>
             </div>
+            <Dialog.Close asChild>
+              <Button variant="ghost" size="icon" aria-label="Fechar" className="shrink-0 rounded-full"><X /></Button>
+            </Dialog.Close>
           </div>
-        )}
 
-        <p className="mt-2 text-xs text-muted-foreground">
-          {valor === "outro"
-            ? "O código PIX abaixo será atualizado automaticamente com o valor digitado."
-            : "O valor selecionado será preenchido automaticamente ao copiar o código abaixo."}
-        </p>
+          <section className="mt-5" aria-label="Dados para conferência bancária">
+            <p className="flex items-center gap-2 text-sm font-semibold text-primary"><ShieldCheck className="h-4 w-4 shrink-0" /> Confira antes de confirmar no banco</p>
+            <dl className="mt-3 space-y-2 text-sm">
+              <div><dt className="text-muted-foreground">Titular</dt><dd className="font-semibold">{campaign.pix.titular}</dd></div>
+              <div className="flex items-baseline justify-between gap-3"><dt className="text-muted-foreground">Banco</dt><dd className="font-semibold">{campaign.pix.banco}</dd></div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><dt className="text-muted-foreground">Chave PIX · celular</dt><dd className="select-all text-lg font-bold">{chaveFormatada}</dd></div>
+            </dl>
+          </section>
+          <Button onClick={() => copiarPix("chave")} className="mt-4 h-14 w-full rounded-xl text-base font-bold">
+            {copiado === "chave" ? <Check /> : <Copy />}
+            {copiado === "chave" ? "Chave copiada!" : "Copiar Chave PIX"}
+          </Button>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">No aplicativo do banco, escolha PIX por chave celular, cole a chave e informe o valor que deseja doar.</p>
+          <p role="status" aria-live="polite" className="sr-only">{copiado === "chave" ? "Chave PIX copiada." : copiado === "codigo" ? "Código PIX copiado." : ""}</p>
+          {erroCopia && <p role="alert" className="mt-2 text-sm text-destructive">{erroCopia}</p>}
 
-        {/* Passo a Passo do PIX */}
-        <div className="mt-5 rounded-2xl border border-border bg-muted/30 p-4">
-          <p className="text-xs font-bold text-foreground uppercase tracking-wider text-center mb-3">
-            Como funciona a doação por PIX:
-          </p>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="flex flex-col items-center">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                1
-              </span>
-              <span className="mt-2 text-[10px] font-semibold text-foreground leading-tight">
-                Copiar o Código
-              </span>
-              <span className="mt-1 text-[9px] text-muted-foreground leading-normal">
-                Clique no botão verde abaixo.
-              </span>
+          <section className="mt-6 border-t border-border pt-5" aria-labelledby="valor-doacao">
+            <h3 id="valor-doacao" className="text-base font-semibold">Prefere PIX Copia e Cola com valor?</h3>
+            <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Valor da doação">
+              {campaign.valoresSugeridos.map((v) => (
+                <Button key={v} variant={valor === v ? "default" : "outline"} aria-pressed={valor === v} className="h-11 rounded-xl font-bold" onClick={() => { setValor(v); setCopiado(null); track("selecionar_valor", { valor: v }); }}>R$ {v}</Button>
+              ))}
+              <Button variant={valor === "outro" ? "default" : "outline"} aria-pressed={valor === "outro"} className="col-span-2 h-11 rounded-xl font-bold" onClick={() => { setValor("outro"); setCustomValor(""); setCopiado(null); track("selecionar_valor", { valor: "outro" }); }}>Outro valor</Button>
             </div>
-            <div className="flex flex-col items-center">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                2
-              </span>
-              <span className="mt-2 text-[10px] font-semibold text-foreground leading-tight">
-                Abrir o Banco
-              </span>
-              <span className="mt-1 text-[9px] text-muted-foreground leading-normal">
-                Escolha "PIX Copia e Cola".
-              </span>
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                3
-              </span>
-              <span className="mt-2 text-[10px] font-semibold text-foreground leading-tight">
-                Colar e Pagar
-              </span>
-              <span className="mt-1 text-[9px] text-muted-foreground leading-normal">
-                Cole o código e confirme o nome.
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-6 rounded-2xl border border-primary/25 bg-primary-soft/60 p-4 text-center">
-          <p className="text-sm font-semibold text-foreground">Código PIX Copia e Cola</p>
-          <div className="mt-2 rounded-xl border border-border bg-card px-3 py-3 font-mono text-xs text-primary max-h-16 overflow-y-auto whitespace-pre-wrap break-all select-all text-left">
-            {payload}
-          </div>
-          <button
-            onClick={copiarPix}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-4 text-base font-bold text-primary-foreground transition-transform active:scale-[0.99] shadow-soft hover:brightness-105"
-          >
-            {copiado ? (
-              <>
-                <Check className="h-5 w-5" /> PIX copiado!
-              </>
-            ) : (
-              <>
-                <Copy className="h-5 w-5" /> COPIAR CÓDIGO PIX
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="mt-5 flex flex-col items-center gap-3">
-          <div className="flex h-44 w-44 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-border bg-warm p-1 shadow-inner">
-            {payload ? (
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(payload)}`}
-                alt={`QR Code do PIX da ${campaign.beneficiaria}`}
-                loading="lazy"
-                className="h-full w-full object-contain animate-fade-in"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-2 p-4 text-center">
-                <QrCode className="h-7 w-7 text-muted-foreground" aria-hidden />
-                <span className="text-xs text-muted-foreground">
-                  Selecione ou digite um valor...
-                </span>
+            {valor === "outro" && (
+              <div className="mt-3">
+                <label htmlFor="custom-amount" className="text-sm font-semibold">Valor da doação (R$)</label>
+                <input id="custom-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={customValor} onChange={(e) => { setCustomValor(e.target.value); setCopiado(null); }} className="mt-2 w-full rounded-xl border border-input bg-card px-4 py-3 font-semibold outline-none focus:border-primary" placeholder="0,00" />
               </div>
             )}
+            <Button variant="outline" disabled={!valorValido} onClick={() => copiarPix("codigo")} className="mt-3 h-12 w-full rounded-xl font-semibold">
+              {copiado === "codigo" ? <Check /> : <Copy />}
+              {copiado === "codigo" ? "Código copiado!" : "Copiar código com valor"}
+            </Button>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Para esse código, use a opção “PIX Copia e Cola” no banco. Confira o valor e o titular antes de confirmar.</p>
+          </section>
+
+          <Button variant="ghost" aria-expanded={qrAberto} aria-controls="pix-qr-code" onClick={() => setQrAberto((value) => !value)} className="mt-4 h-auto min-h-11 w-full whitespace-normal rounded-xl py-3 text-primary">
+            <QrCode /> Está no computador? Ver QR Code <ChevronDown className={qrAberto ? "rotate-180" : ""} />
+          </Button>
+          {qrAberto && (
+            <div id="pix-qr-code" className="mt-3 flex flex-col items-center gap-3">
+              <div className="h-44 w-44 overflow-hidden rounded-xl border border-border bg-card p-2">
+                <img src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(payload)}`} alt={`QR Code do PIX da ${campaign.beneficiaria}`} className="h-full w-full object-contain" />
+              </div>
+              <p className="max-w-xs text-center text-xs leading-relaxed text-muted-foreground">Escaneie com o aplicativo do banco em outro aparelho e confira os dados antes de confirmar.</p>
+            </div>
+          )}
+          <div className="mt-5 border-t border-border pt-4 text-center">
+            <p className="text-xs leading-relaxed text-muted-foreground">Seu compartilhamento e suas orações também são preciosos para nós.</p>
+            <p className="mt-2 text-xs font-semibold text-primary">Que Deus abençoe você! 🙏</p>
           </div>
-          <p className="text-center text-xs text-muted-foreground max-w-[280px]">
-            Aponte a câmera do aplicativo do seu banco para o QR Code acima. O valor será preenchido automaticamente.
-          </p>
-        </div>
-
-        <div className="mt-5 border-t border-border pt-4 text-center">
-          <p className="text-xs font-semibold text-muted-foreground">Caso prefira digitar os dados manualmente:</p>
-          <p className="mt-1 text-sm font-bold text-foreground">
-            Chave Celular: {campaign.pix.chave === "81986775698" ? "(81) 98677-5698" : campaign.pix.chave}
-          </p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">
-            Titular: {campaign.pix.titular} · {campaign.pix.banco}
-          </p>
-        </div>
-
-        <div className="mt-5 border-t border-border pt-4 text-center">
-          <p className="text-xs font-bold text-foreground">Nosso Agradecimento</p>
-          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
-            Caso não consiga contribuir financeiramente, seu compartilhamento e suas orações são igualmente preciosos para nós.
-          </p>
-          <p className="mt-1.5 text-xs font-semibold text-primary">
-            Que Deus abençoe você! 🙏
-          </p>
-        </div>
-
-        <button
-          onClick={onClose}
-          className="mt-5 w-full rounded-xl border border-border px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-        >
-          Fechar
-        </button>
-      </div>
-    </div>
+          <Dialog.Close asChild><Button variant="outline" className="mt-4 h-11 w-full rounded-xl">Fechar</Button></Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
