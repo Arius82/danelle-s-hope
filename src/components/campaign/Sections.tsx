@@ -16,6 +16,7 @@ import { campaign } from "@/data/campaign";
 import { track } from "@/lib/analytics";
 import { PhotoFrame } from "./PhotoFrame";
 import { triggerConfetti } from "@/lib/confetti";
+import { DocumentViewer } from "./DocumentViewer";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -391,21 +392,12 @@ export function Transparencia() {
                     </p>
                   </div>
                   <div className="mt-5 flex gap-2">
-                    <a
-                      href={doc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2.5 text-center text-xs font-bold text-primary-foreground transition-all hover:brightness-105 active:scale-[0.98]"
-                    >
-                      Visualizar <ArrowUpRight className="h-3 w-3" />
-                    </a>
-                    <a
-                      href={doc.url}
-                      download
-                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-secondary px-3 py-2.5 text-center text-xs font-semibold text-secondary-foreground transition-all hover:bg-muted active:scale-[0.98]"
-                    >
-                      {doc.url.endsWith(".pdf") ? "Baixar PDF" : "Baixar Imagem"}
-                    </a>
+                    <DocumentViewer document={doc} />
+                    <Button asChild variant="outline" className="h-11 min-w-0 flex-1 px-3 text-xs">
+                      <a href={doc.url} download>
+                        {doc.url.endsWith(".pdf") ? "Baixar PDF" : "Baixar Imagem"}
+                      </a>
+                    </Button>
                   </div>
                 </div>
               ))}

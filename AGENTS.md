@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Keep the donation dialog on Radix Dialog primitives with shared Button controls so focus trapping, Escape dismissal, and focus restoration work consistently.
+- Medical documents open in a Radix dialog with shared Buttons; load PDF.js and its bundled worker only in browser effects so PDFs render on mobile without SSR browser dependencies.
