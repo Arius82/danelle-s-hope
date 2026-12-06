@@ -21,6 +21,9 @@ const TITLE = "Ajude Danelle na luta contra o câncer";
 const DESCRIPTION =
   "Conheça a história da Danelle e saiba como ajudar nossa família durante seu tratamento contra o câncer.";
 
+const SITE_URL = "https://vencervencer.lovable.app";
+const SHARE_IMAGE = `${SITE_URL}/images/og-cover.jpg`;
+
 export const Route = createFileRoute("/")({
   component: Index,
   head: () => ({
@@ -30,13 +33,20 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "/" },
+      { property: "og:url", content: `${SITE_URL}/` },
       { property: "og:locale", content: "pt_BR" },
+      { property: "og:image", content: SHARE_IMAGE },
+      { property: "og:image:secure_url", content: SHARE_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:alt", content: "Danelle Isabela Bastos César" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
+      { name: "twitter:image", content: SHARE_IMAGE },
     ],
-    links: [{ rel: "canonical", href: "/" }],
+    links: [{ rel: "canonical", href: `${SITE_URL}/` }],
   }),
 });
 
