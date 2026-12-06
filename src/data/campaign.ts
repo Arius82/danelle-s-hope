@@ -125,8 +125,9 @@ export const campaign = {
     },
   ],
 
+  /** Use {url} no ponto em que o link da campanha deve aparecer. */
   mensagemCompartilhamento:
-    "Oi! Estou ajudando na campanha da Danelle, que está enfrentando um câncer. Se puder contribuir ou compartilhar, já será uma grande ajuda. ❤️",
+    "Oi! Estou ajudando na campanha da Danelle Isabela, que está em tratamento contra o câncer.\n\nCriamos uma página com a história dela, os laudos médicos e a chave PIX direta da família:\n👉 {url}\n\nSe você puder contribuir com qualquer valor ou só repassar para amigos, já ajuda muito a nossa família. ❤️",
 };
 
 export type Campaign = typeof campaign;

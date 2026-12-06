@@ -17,9 +17,8 @@ import {
 } from "@/components/campaign/Sections";
 import { initScrollTracking, track } from "@/lib/analytics";
 
-const TITLE = "Ajude Danelle na luta contra o câncer";
-const DESCRIPTION =
-  "Conheça a história da Danelle e saiba como ajudar nossa família durante seu tratamento contra o câncer.";
+const TITLE = "Ajude Danelle Isabela | Campanha de Apoio";
+const DESCRIPTION = "Campanha familiar para custear o tratamento. Doe via PIX ou compartilhe.";
 
 const SITE_URL = "https://vencervencer.lovable.app";
 const SHARE_IMAGE = `${SITE_URL}/images/og-cover.jpg`;

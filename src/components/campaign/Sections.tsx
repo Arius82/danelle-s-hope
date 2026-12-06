@@ -444,7 +444,7 @@ export function Atualizacoes() {
 export function Compartilhar() {
   const [copiado, setCopiado] = useState(false);
   const compartilharWhatsApp = () => {
-    const msg = `${campaign.mensagemCompartilhamento} ${window.location.href}`;
+    const msg = campaign.mensagemCompartilhamento.replace("{url}", window.location.href);
     track("click_whatsapp");
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
   };
